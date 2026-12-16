@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#050907">
+  <link rel="manifest" href="/app.webmanifest">
+  <link rel="apple-touch-icon" href="/icon.png">
+  <link rel="icon" href="/icon.png">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+  <title>Captura</title>
+</head>
+<body>
+  <div class="shell">
+    <header><a class="brand" href="/"><img src="/icon.png" alt="" width="40" height="40">Captura</a><button class="signout" id="signout" hidden>Sair</button></header>
+    <main>
+      <section id="login" hidden>
+        <h1>Acesso privado</h1>
+        <form id="login-form">
+          <label for="password">Senha do app</label>
+          <input id="password" name="password" type="password" autocomplete="current-password" required>
+          <button class="primary" type="submit">Entrar</button>
+        </form>
+        <p id="login-message" role="alert"></p>
+      </section>
+      <section id="workspace" hidden>
+        <h1>Baixar vídeo</h1>
+        <p class="intro">Cole o link e baixe na maior qualidade disponível.</p>
+        <form id="capture-form" class="capture">
+          <label for="url">Link do vídeo</label>
+          <div class="input-row">
+            <input id="url" name="url" type="url" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="https://…" maxlength="4096" required>
+            <button type="button" id="paste">Colar</button>
+          </div>
+          <button class="primary" id="submit" type="submit"><span class="arrow" aria-hidden="true">↓</span> Preparar vídeo</button>
+          <p class="services">YouTube, Instagram, TikTok, Facebook e outros links públicos compatíveis.</p>
+        </form>
+        <div id="result" class="result" hidden aria-live="polite">
+          <div class="result-header"><span class="indicator" aria-hidden="true"></span><p id="message"></p></div>
+          <progress id="progress" aria-label="Progresso do download" max="100" hidden></progress>
+          <a class="primary" id="download" download hidden><span class="arrow" aria-hidden="true">↓</span> Baixar arquivo</a>
+        </div>
+      </section>
+      <noscript>Ative o JavaScript para usar o Captura.</noscript>
+    </main>
+  </div>
+</body>
+</html>
