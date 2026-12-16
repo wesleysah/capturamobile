@@ -23,6 +23,8 @@ const domains = [
   'reddit.com', 'redd.it', 'twitch.tv', 'pinterest.com', 'pin.it', 'threads.com',
   'threads.net', 'snapchat.com', 'kwai.com', 'bsky.app',
 ];
+const directMediaHosts = new Set(['download.blender.org', 'upload.wikimedia.org', 'media.w3.org']);
+const directMediaPath = /\.(?:mp4|webm|mov|ogv|m4v)$/i;
 const staticFiles = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/index.html', ['index.html', 'text/html; charset=utf-8']],
@@ -95,8 +97,9 @@ function validUrl(value) {
   if (typeof value !== 'string' || value.length > 4096 || /\s/.test(value)) return;
   try {
     const url = new URL(value);
-    if (url.protocol === 'https:' && !url.port && !url.username && !url.password &&
-        domains.some(domain => url.hostname === domain || url.hostname.endsWith('.' + domain))) {
+    const platform = domains.some(domain => url.hostname === domain || url.hostname.endsWith('.' + domain));
+    const directMedia = directMediaHosts.has(url.hostname) && directMediaPath.test(url.pathname);
+    if (url.protocol === 'https:' && !url.port && !url.username && !url.password && (platform || directMedia)) {
       return url.href;
     }
   } catch {
@@ -110,7 +113,7 @@ function runExtractor(job, url) {
       '-m', 'yt_dlp', '--ignore-config', '--no-cache-dir', '--no-playlist', '--playlist-items', '1',
       '--match-filter', '!is_live', '--socket-timeout', '20', '--retries', '2', '--fragment-retries', '2',
       '--js-runtimes', 'node', '--newline', '--progress', '--progress-template', 'download:captura:%(progress._percent_str)s',
-      '--format', 'bv*+ba/b[vcodec!=none]', '--merge-output-format', 'mp4/mkv', '--max-filesize', String(maxBytes),
+      '--format', 'bv*+ba/b', '--merge-output-format', 'mp4/mkv', '--max-filesize', String(maxBytes),
       '--no-simulate', '--print', 'after_move:captura-file:%(filepath)j', '--output', join(job.dir, 'video.%(ext)s'), '--', url,
     ], { windowsHide: true, detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe'] });
 
@@ -152,6 +155,18 @@ function runExtractor(job, url) {
         if (/No module named yt_dlp|ffmpeg not found/i.test(stderr)) {
           return reject(new Error('O servidor ainda precisa do yt-dlp e do FFmpeg.'));
         }
+        if (/sign in|log in|login required|cookies are|confirm you.re not a bot/i.test(stderr)) {
+          return reject(new Error('A plataforma pediu login ou verificação para este vídeo. Tente outro link público.'));
+        }
+        if (/HTTP Error (403|429)|HTTP status (403|429)/i.test(stderr)) {
+          return reject(new Error('A plataforma recusou o acesso ao vídeo a partir do servidor. Tente outro link público.'));
+        }
+        if (/SSL:|CERTIFICATE_VERIFY_FAILED/i.test(stderr)) {
+          return reject(new Error('O servidor não conseguiu estabelecer uma conexão segura com a origem do vídeo.'));
+        }
+        if (/requested format is not available|no video formats/i.test(stderr)) {
+          return reject(new Error('A plataforma não ofereceu uma versão de vídeo que o Captura possa salvar.'));
+        }
         return reject(new Error('Não foi possível preparar este vídeo. Confirme se o link abre sem login ou tente outro.'));
       }
       try {
@@ -168,7 +183,7 @@ async function processJob(job, url) {
     job.dir = await mkdtemp(join(tmpdir(), 'captura-mobile-'));
     const output = await runExtractor(job, url);
     const files = await readdir(job.dir);
-    const name = files.find(file => join(job.dir, file) === output && /^video\.(mp4|mkv|webm|mov|flv|avi|m4v|ts|3gp)$/.test(file));
+    const name = files.find(file => join(job.dir, file) === output && /^video\.(mp4|mkv|webm|mov|flv|avi|m4v|ogv|ts|3gp)$/.test(file));
     if (!name) throw new Error('Sem vídeo disponível. Confira se é um link avulso e se o arquivo cabe no limite de 1 GB.');
     const path = join(job.dir, name);
     const { size } = await stat(path);
